@@ -44,6 +44,7 @@ const rand = (a,b) => a + Math.random()*(b-a);
 function tone(freq, dur, type="triangle", vol=0.12, delay=0){
   if (muted) return;
   audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === "suspended") audio.resume();
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
   o.type = type; o.frequency.value = freq;
   g.gain.setValueAtTime(vol, t);
