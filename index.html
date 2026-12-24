@@ -306,6 +306,7 @@ function drawLane(l,i){
   line([[588,ty],[612,ty]],RED,3);
   text(`${l.T.toFixed(0)}°`, 640, l.y-d, 24);
   if (!done) text(`Latch ${l.target}°`, 320, l.y-132, 24, RED);
+  if (on) text(`${Math.abs(l.T-l.target).toFixed(0)}° away`, 690, l.y-112, 17, good ? GOLD : INK);
 }
 
 function draw(){
