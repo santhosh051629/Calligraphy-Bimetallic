@@ -353,7 +353,7 @@ function draw(){
     text(b.label, b.x+70, 569, 18, "#fff4d8");
   }
 
-  if (state === "pause") panel("Paused", "Press P or click to continue.", "");
+  if (state === "pause") panel("Paused", "Press P or click to continue.", "Your current lane progress is saved.");
   if (state === "won") panel(level === 0 ? "Study complete" : "Scroll mastered",
     `Score ${S.score}, best combo ×${S.best}`,
     level === 0 ? "Enter or click for level 2. R to replay." : "Enter or click for the menu. R to replay.");
