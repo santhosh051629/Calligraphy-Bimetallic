@@ -147,6 +147,9 @@ addEventListener("keydown", e => {
 });
 addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
 addEventListener("blur", () => { keys = {}; held = null; if (state === "play") state = "pause"; });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && state === "play") { keys = {}; held = null; state = "pause"; }
+});
 addEventListener("pointerup", () => held = null);
 addEventListener("pointercancel", () => held = null);
 cv.addEventListener("pointerdown", e => {
