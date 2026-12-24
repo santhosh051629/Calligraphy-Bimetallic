@@ -72,7 +72,8 @@ function start(n){
 }
 function say(text){ S.msg = text; S.msgT = 1.6; }
 function splash(x,y,col,n){
-  for (let i=0;i<n;i++) S.bits.push({x,y,vx:rand(-140,140),vy:rand(-190,60),r:rand(1.5,5),life:rand(.4,.9),col});
+  const count = calm ? Math.min(n,8) : n;
+  for (let i=0;i<count;i++) S.bits.push({x,y,vx:rand(-140,140),vy:rand(-190,60),r:rand(1.5,5),life:rand(.4,.9),col});
 }
 function end(won, why){
   state = won ? "won" : "lost";
