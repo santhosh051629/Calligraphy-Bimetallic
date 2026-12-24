@@ -18,6 +18,10 @@
 <script>
 "use strict";
 const cv = document.getElementById("game"), c = cv.getContext("2d");
+if (!c) {
+  document.body.textContent = "Your browser could not create a Canvas 2D context. Please try a modern browser with hardware acceleration enabled.";
+  throw new Error("Canvas 2D context is unavailable");
+}
 const INK = "#1b2233", RED = "#b3321f", GOLD = "#b98a2e", PAPER = "#ead9b0", WATER = "#2f6f8f";
 const FONT = "'IM Fell English', Georgia, serif";
 const K = 0.8; // pixels of bend per degree above 20
