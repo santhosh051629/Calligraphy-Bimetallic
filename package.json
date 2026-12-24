@@ -1,0 +1,11 @@
+{
+  "name": "calligraphy-bimetallic",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A browser-based bimetallic strip timing game",
+  "scripts": {
+    "test": "node --test",
+    "validate": "node scripts/validate.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
