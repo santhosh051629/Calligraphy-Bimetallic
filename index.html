@@ -367,8 +367,10 @@ function drawMenu(){
   brushStrip(225,55,"#a8692a",5); brushStrip(225,55,INK,-4);
   circle(500,170,8,RED);
   text("Bend the strip. Trip the latch. Keep the ink off the wire.", 480, 275, 24);
-  text("W / ↑ heat     S / ↓ cool     Space stamp     E dab ink", 480, 325, 20);
-  text("1 2 Tab lanes     P pause     R restart     M mute     Esc menu", 480, 355, 20);
+  text("1. Hold W / ↑ to heat or S / ↓ to cool the strip.", 480, 318, 20);
+  text("2. Release near the red band, then press Space to stamp.", 480, 348, 20);
+  text("3. Tap ink blots or press E to dab before they spread.", 480, 378, 20);
+  text("1 / 2 / Tab lanes · P pause · R restart · M mute · Esc menu", 480, 535, 17);
   LEVELS.forEach((L,i) => {
     const x = 150 + i*360;
     box(x,405,300,100, i ? RED : INK);
