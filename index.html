@@ -140,6 +140,9 @@ addEventListener("keydown", e => {
   if (k === "1") selectLane(0);
   if (k === "2") selectLane(1);
   if (k === "tab") selectLane((S.active+1) % S.lanes.length);
+  if (k === "arrowleft") selectLane(0);
+  if (k === "arrowright") selectLane(1);
+  if (k === "h") say("Heat W/↑ · Cool S/↓ · Stamp Space · Dab E · Pause P");
   if (k === "e"){
     const b = S.blots.filter(b => b.lane === S.active).sort((a,b) => b.p-a.p)[0];
     if (b) dab(b);
