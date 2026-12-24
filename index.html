@@ -153,6 +153,8 @@ document.addEventListener("visibilitychange", () => {
 addEventListener("pointerup", () => held = null);
 addEventListener("pointercancel", () => held = null);
 cv.addEventListener("pointerdown", e => {
+  cv.focus({preventScroll:true});
+  try { cv.setPointerCapture(e.pointerId); } catch {}
   const r = cv.getBoundingClientRect();
   const x = (e.clientX-r.left)*960/r.width, y = (e.clientY-r.top)*600/r.height;
   if (state === "menu") return start(x < 480 ? 0 : 1);
