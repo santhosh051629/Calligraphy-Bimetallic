@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calligraphy Bimetallic</title>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#1d2a3a;display:grid;place-items:center}
+  canvas{width:min(100vw,160vh);aspect-ratio:8/5;touch-action:none;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="game" width="960" height="600" aria-label="Calligraphy Bimetallic game"></canvas>
+<script>
+"use strict";
+const cv = document.getElementById("game"), c = cv.getContext("2d");
+const INK = "#1b2233", RED = "#b3321f", GOLD = "#b98a2e", PAPER = "#ead9b0", WATER = "#2f6f8f";
+const FONT = "'IM Fell English', Georgia, serif";
+const K = 0.8; // pixels of bend per degree above 20
+
+const LEVELS = [
+  {name:"The quiet study", goal:5, time:45, tol:6, bonus:4, lanes:[420], spillAfter:2, every:6, grow:8},
+  {name:"The split scroll", goal:5, time:60, tol:6, bonus:5, lanes:[275,495], spillAfter:2, every:7, grow:11}
+];
+const BUTTONS = [
+  {id:"cool",  x:250, label:"Cool  (S)",    col:WATER},
+  {id:"stamp", x:410, label:"Stamp  (Space)", col:RED},
+  {id:"heat",  x:570, label:"Heat  (W)",    col:"#8a4b12"}
+];
+
+let level = 0, state = "menu", S, keys = {}, held = null, muted = false, audio;
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const rand = (a,b) => a + Math.random()*(b-a);
+
+/* ---------- sound ---------- */
+function tone(freq, dur, type="triangle", vol=0.12, delay=0){
+  if (muted) return;
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+  o.connect(g).connect(audio.destination);
+  o.start(t); o.stop(t+dur);
+}
+
+/* ---------- setup ---------- */
+function newTarget(T){
+  let t;
+  do { t = Math.round(rand(60,180)); } while (Math.abs(t-T) < 35);
+  return t;
+}
+function start(n){
+  level = n;
+  const L = LEVELS[n];
+  S = {
+    time:L.time, lives:3, combo:0, best:0, score:0, active:0, total:0,
+    spill:2, shake:0, msg:"", msgT:0, drops:[], blots:[], bits:[],
+    lanes:L.lanes.map(y => ({y, T:20, v:0, target:newTarget(20), passes:0, flash:0}))
+  };
+  state = "play";
+  keys = {}; held = null;
+}
+function say(text){ S.msg = text; S.msgT = 1.6; }
+function splash(x,y,col,n){
+  for (let i=0;i<n;i++) S.bits.push({x,y,vx:rand(-140,140),vy:rand(-190,60),r:rand(1.5,5),life:rand(.4,.9),col});
+}
+function end(won, why){
+  state = won ? "won" : "lost";
+  S.why = why;
+  (won ? [523,659,784,1046] : [300,220,150]).forEach((f,i)=>tone(f,.35,"triangle",.14,i*.13));
+}
+
+/* ---------- actions ---------- */
+function selectLane(i){
+  if (S.lanes[i] && S.lanes[i].passes < LEVELS[level].goal){ S.active = i; tone(440,.06); }
+}
+function stamp(){
+  const L = LEVELS[level], lane = S.lanes[S.active];
+  if (S.blots.some(b => b.lane === S.active && b.p > .6)){ say("Ink is blocking the route. Dab it first."); tone(110,.2,"sawtooth"); return; }
+  const err = Math.abs(lane.T - lane.target);
+  const y = lane.y - (lane.T-20)*K;
+  if (err <= L.tol){
+    const perfect = err <= L.tol/3;
+    S.combo++; S.best = Math.max(S.best,S.combo); S.total++; lane.passes++;
+    const add = L.bonus + Math.min(S.combo-1,4) + (perfect?1:0);
+    S.time = Math.min(60, S.time+add);
+    S.score += (perfect?200:100) * S.combo;
+    lane.flash = 1;
+    say((perfect?"Perfect stroke":"Clean pass") + ", +" + add + " seconds");
+    splash(505,y,RED,24);
+    tone(520+S.combo*60,.18); tone(780+S.combo*60,.22,"sine",.1,.08);
+    if (S.lanes.every(l => l.passes >= L.goal)) return end(true,"Every latch tripped.");
+    if (lane.passes >= L.goal) S.active = S.lanes.findIndex(l => l.passes < L.goal);
+    else lane.target = newTarget(lane.T);
+  } else {
+    S.combo = 0; S.time -= 1; S.shake = .3;
+    say((lane.T < lane.target ? "Too cold" : "Too hot") + ", -1 second");
+    splash(505,y,INK,14);
+    tone(140,.25,"sawtooth");
+  }
+}
+function dab(b){
+  S.blots.splice(S.blots.indexOf(b),1);
+  S.score += 20;
+  splash(b.x,b.y,INK,12);
+  tone(240,.09,"sine");
+}
+
+/* ---------- input ---------- */
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if ([" ","tab","arrowup","arrowdown"].includes(k)) e.preventDefault();
+  if (e.repeat) return;
+  if (k === "m") muted = !muted;
+  if (state === "menu"){
+    if (k === "enter" || k === "1") start(0);
+    if (k === "2") start(1);
+    return;
+  }
+  if (k === "r") return start(level);
+  if (k === "escape") { state = "menu"; return; }
+  if (state === "won" || state === "lost"){
+    if (k === "enter") state === "won" && level === 0 ? start(1) : state === "won" ? state = "menu" : start(level);
+    return;
+  }
+  if (k === "p") { state = state === "pause" ? "play" : "pause"; keys = {}; return; }
+  if (state !== "play") return;
+  keys[k] = true;
+  if (k === " ") stamp();
+  if (k === "1") selectLane(0);
+  if (k === "2") selectLane(1);
+  if (k === "tab") selectLane((S.active+1) % S.lanes.length);
+  if (k === "e"){
+    const b = S.blots.filter(b => b.lane === S.active).sort((a,b) => b.p-a.p)[0];
+    if (b) dab(b);
+  }
+});
+addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+addEventListener("blur", () => { keys = {}; held = null; if (state === "play") state = "pause"; });
+addEventListener("pointerup", () => held = null);
+addEventListener("pointercancel", () => held = null);
+cv.addEventListener("pointerdown", e => {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX-r.left)*960/r.width, y = (e.clientY-r.top)*600/r.height;
+  if (state === "menu") return start(x < 480 ? 0 : 1);
+  if (state === "pause") { state = "play"; return; }
+  if (state === "won") return level === 0 ? start(1) : void(state = "menu");
+  if (state === "lost") return start(level);
+  const btn = BUTTONS.find(b => x > b.x && x < b.x+140 && y > 548 && y < 590);
+  if (btn) return btn.id === "stamp" ? stamp() : void(held = btn.id);
+  const blot = S.blots.find(b => Math.hypot(x-b.x,y-b.y) < 14 + b.p*28);
+  if (blot) return dab(blot);
+  const drop = S.drops.find(d => Math.hypot(x-d.x,y-d.y) < 22);
+  if (drop) { S.drops.splice(S.drops.indexOf(drop),1); splash(x,y,INK,10); S.score += 30; return; }
+  if (S.lanes.length > 1) selectLane(y < 340 ? 0 : 1);
+});
+
+/* ---------- update ---------- */
+function update(dt){
+  const L = LEVELS[level];
+  S.time -= dt;
+  S.msgT -= dt;
+  S.shake = Math.max(0,S.shake-dt);
+
+  S.lanes.forEach((l,i) => {
+    let input = 0;
+    if (i === S.active){
+      if (keys.w || keys.arrowup || held === "heat") input += 1;
+      if (keys.s || keys.arrowdown || held === "cool") input -= 1;
+    }
+    l.v += (input*45 - l.v) * Math.min(1,dt*7); // thermal inertia
+    l.T += l.v*dt - (l.T-20)*0.012*dt;          // slow natural cooling
+    l.T = Math.max(20, Math.min(200, l.T));
+    l.flash = Math.max(0,l.flash-dt*1.5);
+  });
+
+  if (S.total >= L.spillAfter){
+    S.spill -= dt;
+    if (S.spill <= 0){
+      const open = S.lanes.map((l,i)=>i).filter(i => S.lanes[i].passes < L.goal);
+      const lane = open[Math.floor(Math.random()*open.length)];
+      S.drops.push({lane, x:rand(670,780), y:95, vy:40});
+      S.spill = L.every;
+    }
+  }
+  for (const d of [...S.drops]){
+    d.vy += 160*dt; d.y += d.vy*dt;
+    const wire = S.lanes[d.lane].y + 30;
+    if (d.y >= wire){ // drop collides with the circuit route
+      S.drops.splice(S.drops.indexOf(d),1);
+      S.blots.push({lane:d.lane, x:d.x, y:wire, p:0, seed:rand(0,9)});
+      splash(d.x,wire,INK,10); tone(90,.15,"sine",.2);
+    }
+  }
+  for (const b of [...S.blots]){
+    b.p += dt / L.grow;
+    if (b.p >= 1){
+      S.blots.splice(S.blots.indexOf(b),1);
+      S.lives--; S.combo = 0; S.shake = .4;
+      say("The route flooded. One seal lost.");
+      tone(80,.5,"sawtooth");
+    }
+  }
+  for (const p of S.bits){ p.life -= dt; p.vy += 420*dt; p.x += p.vx*dt; p.y += p.vy*dt; }
+  S.bits = S.bits.filter(p => p.life > 0);
+
+  if (S.lives <= 0) end(false,"Ink flooded the circuit three times.");
+  else if (S.time <= 0){ S.time = 0; end(false,"The countdown ran out."); }
+}
+
+/* ---------- drawing ---------- */
+const bg = document.createElement("canvas");
+bg.width = 960; bg.height = 600;
+(function paintParchment(){
+  const g = bg.getContext("2d");
+  g.fillStyle = PAPER; g.fillRect(0,0,960,600);
+  const v = g.createRadialGradient(480,300,150,480,300,620);
+  v.addColorStop(0,"rgba(255,250,225,.5)"); v.addColorStop(1,"rgba(120,80,30,.38)");
+  g.fillStyle = v; g.fillRect(0,0,960,600);
+  for (let i=0;i<2600;i++){
+    g.strokeStyle = `rgba(110,75,35,${rand(.03,.14)})`;
+    const x = rand(0,960), y = rand(0,600);
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x+rand(-9,9),y+rand(-2,2)); g.stroke();
+  }
+  for (const x of [0,932]){
+    const r = g.createLinearGradient(x,0,x+28,0);
+    r.addColorStop(0,"#2b140c"); r.addColorStop(.45,"#8a4a2a"); r.addColorStop(1,"#2b140c");
+    g.fillStyle = r; g.fillRect(x,0,28,600);
+    g.fillStyle = GOLD; g.fillRect(x,18,28,10); g.fillRect(x,572,28,10);
+  }
+})();
+
+function text(str,x,y,size=20,col=INK,align="center"){
+  c.fillStyle = col; c.font = `${size}px ${FONT}`; c.textAlign = align; c.textBaseline = "middle";
+  c.fillText(str,x,y);
+}
+function line(points,col,w){
+  c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = "round";
+  c.beginPath(); points.forEach(([x,y],i) => i ? c.lineTo(x,y) : c.moveTo(x,y)); c.stroke();
+}
+function circle(x,y,r,col){ c.fillStyle = col; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); }
+function box(x,y,w,h,col){ c.fillStyle = col; c.beginPath(); c.roundRect(x,y,w,h,8); c.fill(); }
+
+function brushStrip(y0,d,col,off){
+  for (let i=0;i<=70;i++){
+    const t = i/70;
+    const x = 140 + 360*t, y = y0 - d*t*t + off;
+    circle(x, y, 3 + 4*Math.sin(Math.PI*(t*.85+.08)), col);
+  }
+}
+function drawLane(l,i){
+  const L = LEVELS[level], done = l.passes >= L.goal, on = i === S.active && !done;
+  const d = (l.T-20)*K, ty = l.y - (l.target-20)*K, band = L.tol*K, wire = l.y+30;
+  const good = Math.abs(l.T-l.target) <= L.tol;
+
+  if (on && S.lanes.length > 1){ c.fillStyle = "rgba(185,138,46,.16)"; c.fillRect(40,l.y-165,880,212); }
+
+  // circuit route and lantern
+  line([[522,ty],[545,ty],[545,wire],[845,wire]], l.flash ? GOLD : INK, l.flash ? 7 : 3);
+  if (l.flash || done) circle(865,wire-18,44,"rgba(255,190,60,.4)");
+  box(845,wire-42,40,48, l.flash || done ? "#f2a93b" : "#7b6a52");
+  line([[865,wire-54],[865,wire-42]],INK,3);
+  text(done ? "✓" : `${l.passes}/${L.goal}`, 865, wire-18, 18);
+
+  // anchor block
+  box(100,l.y-28,44,62,INK);
+  text(String(i+1), 122, l.y+3, 24, PAPER);
+
+  // heat flame under the active strip
+  if (on && l.v > 5){
+    for (let f=0;f<5;f++)
+      circle(220+f*45+rand(-3,3), l.y+24-rand(0,8), rand(4,9), f%2 ? "rgba(214,90,30,.8)" : "rgba(240,170,40,.8)");
+  }
+  // bimetal: two bonded strokes
+  brushStrip(l.y,d,"#a8692a",5);
+  brushStrip(l.y,d,INK,-4);
+  circle(500,l.y-d,7, good ? GOLD : RED);
+
+  // latch contact with tolerance band
+  c.fillStyle = good ? "rgba(185,138,46,.6)" : "rgba(179,50,31,.28)";
+  c.fillRect(470,ty-band,150,band*2);
+  line([[508,ty],[528,ty-10],[528,ty+10],[508,ty]], done ? GOLD : RED, 4);
+
+  // gauge
+  line([[600,l.y],[600,l.y-145]],"rgba(27,34,51,.3)",12);
+  line([[600,l.y],[600,l.y-d]], l.T > l.target+L.tol ? RED : "#a8692a", 8);
+  line([[588,ty],[612,ty]],RED,3);
+  text(`${l.T.toFixed(0)}°`, 640, l.y-d, 24);
+  if (!done) text(`Latch ${l.target}°`, 320, l.y-132, 24, RED);
+}
+
+function draw(){
+  c.drawImage(bg,0,0);
+  if (state === "menu") return drawMenu();
+  const L = LEVELS[level];
+  c.save();
+  if (S.shake > 0 && !calm) c.translate(rand(-5,5),rand(-5,5));
+  S.lanes.forEach(drawLane);
+
+  for (const b of S.blots){
+    const r = 8 + b.p*30;
+    circle(b.x,b.y,r,INK);
+    for (let i=0;i<7;i++){ const a = b.seed+i*.9; circle(b.x+Math.cos(a)*r, b.y+Math.sin(a)*r*.8, r*.28, INK); }
+    text("dab", b.x, b.y, 16, PAPER);
+  }
+  for (const d of S.drops){
+    circle(d.x,d.y,9,INK);
+    c.beginPath(); c.moveTo(d.x-8,d.y-3); c.lineTo(d.x,d.y-24); c.lineTo(d.x+8,d.y-3); c.fill();
+  }
+  for (const p of S.bits) circle(p.x,p.y,p.r,p.col);
+  c.restore();
+
+  // HUD
+  text(L.name, 52, 28, 24, INK, "left");
+  text(`Score ${S.score}`, 908, 28, 22, INK, "right");
+  text(S.combo > 1 ? `Combo ×${S.combo}` : `Level ${level+1}`, 908, 56, 20, RED, "right");
+  box(330,18,300,20,"rgba(27,34,51,.2)");
+  box(330,18,Math.max(8,S.time*5),20, S.time < 10 ? RED : INK);
+  text(`${S.time.toFixed(1)} s`, 480, 58, 22);
+  for (let i=0;i<3;i++){ box(52+i*28,46,20,20, i < S.lives ? RED : "rgba(27,34,51,.2)"); }
+
+  let hint = "";
+  if (level === 0 && S.total === 0) hint = "Heat or cool until the strip tip sits in the red band, then stamp.";
+  else if (level === 0 && S.blots.length) hint = "Click the ink blot (or press E) to dab it away.";
+  else if (level === 1 && S.total === 0) hint = "Press 1, 2 or Tab to switch lanes. Heated strips cool slowly.";
+  text(S.msgT > 0 ? S.msg : hint, 480, 86, 20, S.msgT > 0 ? RED : INK);
+
+  for (const b of BUTTONS){
+    box(b.x,548,140,40, held === b.id ? INK : b.col);
+    text(b.label, b.x+70, 569, 18, "#fff4d8");
+  }
+
+  if (state === "pause") panel("Paused", "Press P or click to continue.", "");
+  if (state === "won") panel(level === 0 ? "Study complete" : "Scroll mastered",
+    `Score ${S.score}, best combo ×${S.best}`,
+    level === 0 ? "Enter or click for level 2. R to replay." : "Enter or click for the menu. R to replay.");
+  if (state === "lost") panel("The ink wins", S.why, "Press R, Enter or click to try again.");
+}
+function panel(title,a,b){
+  c.fillStyle = "rgba(20,28,42,.65)"; c.fillRect(0,0,960,600);
+  box(210,190,540,220,PAPER);
+  text(title,480,245,44,RED); text(a,480,308,24); text(b,480,360,20);
+}
+function drawMenu(){
+  text("Calligraphy Bimetallic", 480, 105, 58);
+  brushStrip(225,55,"#a8692a",5); brushStrip(225,55,INK,-4);
+  circle(500,170,8,RED);
+  text("Bend the strip. Trip the latch. Keep the ink off the wire.", 480, 275, 24);
+  text("W / ↑ heat     S / ↓ cool     Space stamp     E dab ink", 480, 325, 20);
+  text("1 2 Tab lanes     P pause     R restart     M mute     Esc menu", 480, 355, 20);
+  LEVELS.forEach((L,i) => {
+    const x = 150 + i*360;
+    box(x,405,300,100, i ? RED : INK);
+    text(`${i+1}. ${L.name}`, x+150, 438, 26, "#fff4d8");
+    text(i ? "Two lanes, tighter timing" : "One lane, learn the bend", x+150, 475, 19, "#fff4d8");
+  });
+  text("Click a level, or press 1 or 2", 480, 545, 20);
+}
+
+/* ---------- loop ---------- */
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(.05,(now-last)/1000);
+  last = now;
+  if (state === "play") update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
