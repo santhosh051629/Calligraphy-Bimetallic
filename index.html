@@ -342,6 +342,8 @@ function draw(){
   else if (level === 0 && S.blots.length) hint = "Click the ink blot (or press E) to dab it away.";
   else if (level === 1 && S.total === 0) hint = "Press 1, 2 or Tab to switch lanes. Heated strips cool slowly.";
   text(S.msgT > 0 ? S.msg : hint, 480, 86, 20, S.msgT > 0 ? RED : INK);
+  const progress = S.lanes.map((lane,i) => `Lane ${i+1}: ${lane.passes}/${L.goal}`).join("   ");
+  text(progress, 480, 112, 17, INK);
 
   for (const b of BUTTONS){
     box(b.x,548,140,40, held === b.id ? INK : b.col);
